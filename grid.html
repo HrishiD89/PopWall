@@ -6,8 +6,8 @@
 <style>
   body { margin: 0; background: #000; color: #ccc; font: 14px system-ui, sans-serif; overflow: hidden; }
   #grid { position: relative; display: grid; width: 100vw; height: 100vh; }
-  #grid:empty::before { content: "No videos here. Use “Add / remove” to choose some."; place-self: center; }
-  .tile { position: absolute; overflow: hidden; display: grid; place-items: center; text-align: center; }
+  #grid:empty::before { content: "No videos here. Use the + button to choose some."; place-self: center; }
+  .tile { position: absolute; container-type: size; overflow: hidden; display: grid; place-items: center; text-align: center; }
   .tile video { position: absolute; width: 100%; height: 100%; object-fit: contain; background: #000; }
   .tile.solo { inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 1; background: #000; }
   .resize { position: absolute; z-index: 1; touch-action: none; }
@@ -27,37 +27,52 @@
   .tile[data-side=""][data-edge=""] .corner, .tile:not([data-side="right"]) .x, .tile:not([data-edge="bottom"]) .y,
   .solo .resize, .tile:fullscreen .resize { display: none; }
   .controls { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center;
-              gap: 4px 6px; padding: 24px 22px 14px; background: linear-gradient(transparent, #0006); opacity: 0; }
-  .tile:hover .controls { opacity: .5; }
-  .tile .controls:hover, .controls:focus-within { opacity: 1; }
-  .controls, .title, #toolbar button, .remove { text-shadow: 0 0 3px #000, 0 0 3px #000; transition: opacity .15s; }
-  .controls button { min-width: 32px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px;
-                     background: none; color: #fff; font: inherit; cursor: pointer; }
-  .controls button:hover { background: #fff3; }
-  .controls input { accent-color: #4c9ffe; margin: 0; cursor: pointer; }
-  .seek { flex: 1 0 100%; }
-  .volume { width: 70px; }
-  .time { margin-right: auto; font-variant-numeric: tabular-nums; }
+              gap: 4px 2px; padding: 28px 14px 8px; background: linear-gradient(transparent, #000a); opacity: 0; }
+  .tile:hover .controls { opacity: .6; }
+  .tile .controls:hover, .controls:focus-within, .tile .controls:has([open]) { opacity: 1; }
+  .controls:has([open]) { z-index: 2; }
+  .controls, .title, #toolbar, .remove { transition: opacity .15s; }
+  svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round; }
+  button, summary { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; box-sizing: border-box;
+                    border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover, summary:hover, [open] > summary { background: #fff3; }
+  :focus-visible { outline: 2px solid #4c9ffe; outline-offset: -2px; }
+  input[type="range"] { accent-color: #4c9ffe; margin: 0; cursor: pointer; }
+  .seek { flex: 1 0 100%; height: 14px; }
+  .time { margin: 0 auto 0 6px; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @container (width < 380px) { .back, .forward { display: none; } }
+  @container (width < 270px) { .time { display: none; } .play { margin-right: auto; } }
+  details { position: relative; }
+  summary { list-style: none; }
+  .menu { position: absolute; right: 0; z-index: 3; display: grid; gap: 2px; min-width: 170px; padding: 6px; box-sizing: border-box;
+          border-radius: 10px; background: #1c1c1ef2; box-shadow: 0 4px 16px #0008; color: #fff; font-size: 13px; }
+  .controls .menu { bottom: 38px; max-height: calc(100cqh - 46px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; }
+  #toolbar .menu { top: 38px; }
+  .menu button { justify-content: start; width: 100%; padding: 0 10px; }
+  .menu label { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 10px; }
+  .volume { width: 90px; }
+  .menu select { height: 24px; border: 0; border-radius: 6px; background: #fff2; color: #fff; font: inherit; }
+  .menu option { background: #333; }
   .tile.sound::after { content: ""; position: absolute; inset: 0; border: 2px solid #4c9ffe; pointer-events: none; }
-  #toolbar { position: fixed; top: 8px; right: 8px; z-index: 2; display: flex; flex-wrap: wrap;
-             justify-content: flex-end; gap: 6px; max-width: 70%; }
-  #toolbar button, .remove { padding: 6px 10px; border: 0; border-radius: 6px; background: #0005; color: #fff;
-                             font: inherit; cursor: pointer; opacity: 0; }
-  .remove { position: absolute; top: 20px; left: 20px; }
-  .title { position: absolute; top: 26px; left: 60px; max-width: 45%; overflow: hidden; white-space: nowrap;
-           text-overflow: ellipsis; color: #fff; text-shadow: 0 0 4px #000; opacity: 0; pointer-events: none; }
-  .tile:hover .title { opacity: .6; }
+  #toolbar { position: fixed; top: 8px; right: 8px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: 10px;
+             background: #0008; opacity: 0; }
+  body:hover #toolbar, #grid:empty + #toolbar { opacity: .6; }
+  #toolbar:hover, #toolbar:focus-within, #toolbar:has([open]) { opacity: 1 !important; }
+  .remove { position: absolute; top: 10px; left: 10px; background: #0008; opacity: 0; }
+  .title { position: absolute; top: 17px; left: 52px; max-width: max(45%, 100% - 250px); overflow: hidden; white-space: nowrap;
+           text-overflow: ellipsis; color: #fff; font-size: 13px; text-shadow: 0 0 4px #000, 0 0 2px #000; opacity: 0;
+           pointer-events: none; }
+  .tile:hover .title { opacity: .8; }
+  .tile:hover .remove { opacity: .6; }
+  .tile .remove:hover, .remove:focus-visible { opacity: 1; }
+  .message { max-width: 34em; padding: 0 20px; line-height: 1.5; }
   .tile[data-paused="true"]::before { content: "▶\FE0E"; position: absolute; z-index: 1; width: 64px; padding-left: 4px;
            box-sizing: border-box; line-height: 64px; border-radius: 50%; background: #0004; color: #fffb;
            font-size: 28px; pointer-events: none; }
   .tile.drop { outline: 3px dashed #4c9ffe; outline-offset: -3px; }
   .fill video { object-fit: cover; }
-  .controls select { height: 24px; border: 0; border-radius: 4px; background: #0006; color: #fff; font: inherit; }
-  .controls option { background: #333; }
-  body:hover #toolbar button, .tile:hover .remove, #toolbar button:focus-visible, .remove:focus-visible,
-  #grid:empty + #toolbar button { opacity: .5; }
-  #toolbar button:hover, .tile .remove:hover, #toolbar button:focus-visible, .remove:focus-visible { opacity: 1 !important; }
-  #panel { position: fixed; top: 48px; right: 8px; z-index: 2; width: 320px; height: min(440px, calc(100vh - 56px));
+  #panel { position: fixed; top: 48px; right: 8px; z-index: 2; width: 352px; height: min(560px, calc(100vh - 56px));
            border: 0; border-radius: 8px; color-scheme: light dark; background: Canvas; }
 </style>
 </head>
@@ -65,39 +80,63 @@
 <div id="app">
   <div id="grid"></div>
   <div id="toolbar">
-    <button id="choose">Add / remove</button>
-    <button id="remove-all">Remove all</button>
-    <button id="play-all">Pause all</button>
-    <button id="mute-all">Mute all</button>
-    <button id="fit" title="Crop the videos to fill their frames, or show them whole">Fill frames</button>
-    <button id="reset" title="Even sizes, original order">Reset layout</button>
-    <button id="pin">Keep on top</button>
+    <button id="choose" title="Add or remove videos" aria-label="Add or remove videos"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
+    <button id="play-all"><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
+    <button id="mute-all"><svg aria-hidden="true"><use href="#icon-sound"/></svg></button>
+    <button id="pin" title="Keep on top of other apps" aria-label="Keep on top of other apps"><svg aria-hidden="true"><use href="#icon-pin"/></svg></button>
+    <details>
+      <summary title="More" aria-label="More"><svg aria-hidden="true"><use href="#icon-more"/></svg></summary>
+      <div class="menu">
+        <button id="fit" title="Crop the videos to fill their frames, or show them whole">Fill frames</button>
+        <button id="reset" title="Even sizes, original order">Reset layout</button>
+        <button id="remove-all">Remove all videos</button>
+      </div>
+    </details>
   </div>
+  <svg style="display: none">
+    <symbol id="icon-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5h2v14H7zM15 5h2v14h-2z"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="icon-muted" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/></symbol>
+    <symbol id="icon-full" viewBox="0 0 24 24"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/><path fill="currentColor" d="M13 12h5v4h-5z"/></symbol>
+  </svg>
 </div>
 <template id="controls">
-  <button class="remove" title="Remove from popup" aria-label="Remove from popup">✕</button>
+  <div class="message" role="status"></div>
+  <button class="remove" title="Remove from popup" aria-label="Remove from popup"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
   <div class="title"></div>
   <div class="resize x" title="Drag to change the width. Double-click to reset all sizes."></div>
   <div class="resize y" title="Drag to change the height. Double-click to reset all sizes."></div>
   <div class="resize corner" title="Drag to resize in proportion. Double-click to reset all sizes."></div>
   <div class="controls">
     <input class="seek" type="range" min="0" step="0.1" value="0" aria-label="Position">
+    <button class="play"><svg aria-hidden="true"><use href="#icon-pause"/></svg></button>
     <button class="back" title="Back 10 seconds (←)">−10</button>
-    <button class="play" title="Play or pause (Space)">❚❚</button>
     <button class="forward" title="Forward 10 seconds (→)">+10</button>
     <span class="time"></span>
-    <button class="mute" title="Sound on or off (M)">Unmute</button>
-    <input class="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
-    <select class="speed" title="Speed" aria-label="Speed">
-      <option value="0.5">0.5×</option>
-      <option value="0.75">0.75×</option>
-      <option value="1" selected>1×</option>
-      <option value="1.25">1.25×</option>
-      <option value="1.5">1.5×</option>
-      <option value="2">2×</option>
-    </select>
-    <button class="go" title="Go to this video's tab">Tab</button>
-    <button class="full" title="Fullscreen (F)">⛶</button>
+    <button class="mute"><svg aria-hidden="true"><use href="#icon-muted"/></svg></button>
+    <details>
+      <summary title="More" aria-label="More"><svg aria-hidden="true"><use href="#icon-more"/></svg></summary>
+      <div class="menu">
+        <label>Volume <input class="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+        <label>Speed
+          <select class="speed">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+        <button class="go">Go to its tab</button>
+      </div>
+    </details>
+    <button class="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg aria-hidden="true"><use href="#icon-full"/></svg></button>
   </div>
 </template>
 <script type="module" src="grid.js"></script>

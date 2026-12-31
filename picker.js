@@ -4,6 +4,7 @@ const MAX_VIDEOS = 8;
 const list = document.getElementById("list");
 const status = document.getElementById("status");
 const play = document.getElementById("play");
+const help = document.getElementById("help");
 const boxes = () => [...list.querySelectorAll("label:not([hidden]) input")];
 const chosen = () => boxes().filter((box) => box.checked);
 const selectAll = document.getElementById("all");
@@ -25,6 +26,8 @@ const shown = await chrome.runtime.sendMessage({ list: true }).catch(() => undef
 const tabs = await chrome.tabs.query({ windowType: "normal" });
 const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
 
+help.open = !localStorage.used; // shown until the first Play
+
 list.addEventListener("change", updateButton);
 selectAll.addEventListener("click", () => {
   const free = boxes().filter((box) => !box.checked);
@@ -38,6 +41,7 @@ clearAll.addEventListener("click", () => {
 updateButton();
 document.querySelector("form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  localStorage.used = true;
   await chrome.runtime.sendMessage({
     show: chosen().map((box) => Number(box.value)),
     activeTab: active?.id,
@@ -61,11 +65,33 @@ await Promise.all(tabs.map(async (tab) => {
   row.append(box, icon, title);
   list.append(row);
 
-  if (row.hidden && !await findVideo(tab)) return;
+  if (row.hidden) {
+    const found = await findVideo(tab);
+    if (!found) return;
+    if (found.waiting) row.replaceWith(waitingRow(tab, icon));
+  }
   row.hidden = false;
   status.hidden = true;
   updateButton();
 }));
-if (!list.querySelector("label:not([hidden])")) {
-  status.textContent = "No videos found in your tabs. Open a video and start it first.";
+if (!list.querySelector("label:not([hidden]), button")) {
+  status.textContent = "No videos found. Open a video in a tab and start it.";
+  help.open = true;
+}
+
+// Some sites, such as YouTube, load a video only once its tab has been in front.
+function waitingRow(tab, icon) {
+  const row = document.createElement("button");
+  row.type = "button";
+  const title = document.createElement("span");
+  title.textContent = row.title = tab.title;
+  const hint = document.createElement("small");
+  hint.textContent = "Not loaded yet. Click to open this tab.";
+  title.append(hint);
+  row.append(icon, title);
+  row.addEventListener("click", async () => {
+    const { windowId } = await chrome.tabs.update(tab.id, { active: true });
+    chrome.windows.update(windowId, { focused: true });
+  });
+  return row;
 }

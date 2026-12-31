@@ -4,36 +4,54 @@
 <meta charset="utf-8">
 <title>Choose videos</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { width: 320px; margin: 0; padding: 12px; box-sizing: border-box; font: 14px system-ui, sans-serif; }
-  h1 { margin: 0 0 8px; font-size: 15px; }
-  #bulk { display: flex; gap: 6px; margin-bottom: 6px; }
-  #bulk button { padding: 4px 10px; border: 1px solid #8886; border-radius: 6px; background: none; color: inherit;
-                 font: inherit; font-size: 13px; cursor: pointer; }
-  #bulk button:disabled { opacity: .45; cursor: default; }
-  #list { max-height: 380px; overflow-y: auto; }
-  label { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-radius: 6px; cursor: pointer; }
-  label[hidden] { display: none; }
+  :root { color-scheme: light dark; --line: #8883; --accent: #1a66d6; }
+  html { overflow-x: hidden; scrollbar-width: thin; }
+  body { width: 340px; margin: 0; padding: 14px; box-sizing: border-box; font: 14px system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  h1 { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; }
+  header button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: light-dark(#1a66d6, #8ab8ff);
+                  font: inherit; font-size: 13px; cursor: pointer; }
+  header button:hover, #list > :hover { background: var(--line); }
+  header button:disabled { opacity: .4; cursor: default; background: none; }
+  #list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
+  #list > * { display: flex; align-items: center; gap: 10px; flex: none; padding: 9px 8px; border-radius: 8px; cursor: pointer; }
+  #list > button { order: 1; padding-left: 31px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+  #list > button > * { opacity: .65; }
+  #list > [hidden] { display: none; }
   label:has(:disabled) { opacity: .45; cursor: default; }
-  label:hover { background: #8883; }
-  label img { width: 16px; height: 16px; }
-  label img:not([src]) { visibility: hidden; }
-  label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #play { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 6px;
-          background: #1a66d6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-  #play:disabled { opacity: .45; cursor: default; }
+  input { flex: none; margin: 0; accent-color: var(--accent); }
+  #list img { flex: none; width: 16px; height: 16px; }
+  #list img:not([src]) { visibility: hidden; }
+  #list span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  small { display: block; font-size: 12px; }
+  #status { padding: 12px 8px; opacity: .75; }
+  #play { width: 100%; margin: 10px 0; padding: 10px; border: 0; border-radius: 8px;
+          background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  #play:hover { filter: brightness(1.1); }
+  #play:disabled { opacity: .4; cursor: default; filter: none; }
+  #help { font-size: 13px; }
+  #help summary { cursor: pointer; opacity: .75; }
+  #help ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
 </style>
 </head>
 <body>
 <form>
-  <h1>Choose up to 8 videos</h1>
-  <div id="bulk">
+  <header>
+    <h1>Choose up to 8 videos</h1>
     <button type="button" id="all">Select all</button>
-    <button type="button" id="none">Clear all</button>
-  </div>
+    <button type="button" id="none">Clear</button>
+  </header>
   <div id="list"></div>
   <div id="status" role="status">Looking for videos…</div>
   <button id="play" disabled>Play</button>
+  <details id="help">
+    <summary>How it works</summary>
+    <ul>
+      <li>Open each video in its own tab and start it. Then tick it here and press Play.</li>
+      <li>Keep those tabs open. They go dark and silent while their videos are in the popup.</li>
+      <li>In the popup, point at a video to hear it and see its controls.</li>
+    </ul>
+  </details>
 </form>
 <script type="module" src="picker.js"></script>
 </body>

@@ -11,6 +11,7 @@ const tiles = new Map(); // tab id -> { tile, video, port, remove }
 let rows = [];
 const MIN_SIZE = 0.15;
 const CONNECT_TIMEOUT = 8000;
+const RECONNECT_TIMEOUT = 20_000;
 
 // Videos per row: 2, 2+1, 2+2, 3+2, 3+3, 3+2+2, 3+3+2. Every row fills the full width.
 function evenRows(count) {
@@ -96,6 +97,11 @@ function makeResizable(tile) {
   }
 }
 
+function setButton(button, icon, label) {
+  button.querySelector("use").setAttribute("href", `#icon-${icon}`);
+  button.title = button.ariaLabel = label;
+}
+
 function giveSound(video) {
   setAllMuted(false);
   for (const other of grid.querySelectorAll("video")) {
@@ -114,11 +120,12 @@ function start(video) {
 
 // Gives the sound to the first working video, unless another one has it.
 function passSound() {
-  const working = inOrder().map(({ video }) => video).filter((video) => video.isConnected);
-  if (allMuted || !working.length || working.some((video) => !video.muted)) return;
-  giveSound(working[0]);
-  start(working[0]);
+  const first = inOrder().find(({ video }) => video.isConnected);
+  if (!first || allMuted || anySound()) return;
+  giveSound(first.video);
+  start(first.video);
 }
+const anySound = () => [...grid.querySelectorAll("video")].some((video) => !video.muted);
 
 function formatTime(seconds) {
   const s = Math.floor(seconds);
@@ -168,8 +175,10 @@ function addControls(tile, video, port) {
   });
   video.addEventListener("volumechange", () => {
     tile.classList.toggle("sound", !video.muted);
-    mute.textContent = video.muted ? "Unmute" : "Mute";
+    showMuted();
   });
+  const showMuted = () => setButton(mute, video.muted ? "muted" : "sound", video.muted ? "Sound on (M)" : "Sound off (M)");
+  showMuted();
 
   const toggleFull = async () => {
     const doc = tile.ownerDocument;
@@ -186,7 +195,7 @@ function addControls(tile, video, port) {
     tile.dataset.paused = state.paused;
     updatePlayAll();
     speed.value = state.rate; // blank if the site uses a speed that isn't listed
-    play.textContent = state.paused ? "▶\uFE0E" : "❚❚";
+    setButton(play, state.paused ? "play" : "pause", state.paused ? "Play (Space)" : "Pause (Space)");
     seek.disabled = !duration;
     seek.max = duration;
     if (dragging) return;
@@ -198,7 +207,6 @@ function addControls(tile, video, port) {
 function addTile({ tab, frameId }, withSound) {
   const tile = document.createElement("div");
   tile.className = "tile";
-  tile.title = tab.title;
   const video = document.createElement("video");
   video.playsInline = video.muted = true;
   tile.append(video);
@@ -234,12 +242,15 @@ function addTile({ tab, frameId }, withSound) {
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) port.postMessage({ candidate: candidate.toJSON() });
   };
-  const showProblem = (text) => {
+  const showMessage = (text) => {
     video.remove();
-    tile.querySelector(".controls").remove();
+    tile.querySelector(".controls")?.remove();
     delete tile.dataset.paused;
-    tile.append(`${tab.title}: ${text}`);
+    tile.querySelector(".message").textContent = `${tile.querySelector(".title").textContent}: ${text}`;
     updatePlayAll();
+  };
+  const showProblem = (text) => {
+    showMessage(text);
     if (withSound || !video.muted) passSound();
   };
   port.onMessage.addListener(async ({ offer, candidate, blocked, state }) => {
@@ -275,11 +286,39 @@ function addTile({ tab, frameId }, withSound) {
     updatePlayAll();
     if (!video.muted) passSound();
   };
-  // The tab was closed or went to another page.
+  // The tab was closed, reloaded or went to another page, which may have a video too.
+  const reconnect = async () => {
+    pc.close();
+    showMessage("reconnecting…");
+    const waiting = () => tiles.get(tab.id)?.tile === tile;
+    for (const end = Date.now() + RECONNECT_TIMEOUT; waiting() && Date.now() < end;) {
+      const current = await chrome.tabs.get(tab.id).catch(() => undefined);
+      if (!current) break;
+      const found = await findVideo(current);
+      if (found && !found.waiting && waiting()) {
+        const { order } = tile.style;
+        tile.remove();
+        addTile(found, !video.muted && !allMuted && !anySound());
+        tiles.get(tab.id).tile.style.order = order;
+        layout();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    if (waiting()) remove();
+  };
   port.onDisconnect.addListener(() => {
     void chrome.runtime.lastError; // reading it keeps Chrome from logging an expected disconnect
-    remove();
+    reconnect();
   });
+  // For example when the computer wakes up or changes network.
+  let connected = false;
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") connected = true;
+    if (pc.connectionState !== "failed" || !connected) return;
+    port.disconnect();
+    reconnect();
+  };
   tile.querySelector(".remove").addEventListener("click", remove);
   tiles.set(tab.id, { tile, video, port, remove });
 }
@@ -313,7 +352,8 @@ const playAll = document.getElementById("play-all");
 const anyPlaying = () => [...tiles.values()].some(({ tile }) => tile.dataset.paused === "false");
 
 function updatePlayAll() {
-  playAll.textContent = anyPlaying() ? "Pause all" : "Play all";
+  const playing = anyPlaying();
+  setButton(playAll, playing ? "pause" : "play", playing ? "Pause all" : "Play all");
 }
 
 playAll.addEventListener("click", () => {
@@ -327,8 +367,9 @@ let allMuted = false;
 
 function setAllMuted(value) {
   allMuted = value;
-  muteAll.textContent = value ? "Sound on" : "Mute all";
+  setButton(muteAll, value ? "muted" : "sound", value ? "Sound on" : "Mute all");
 }
+setAllMuted(false);
 
 muteAll.addEventListener("click", () => {
   if (allMuted) {
@@ -350,14 +391,32 @@ document.getElementById("reset").addEventListener("click", () => {
   rows = [];
   layout();
 });
-document.getElementById("fit").addEventListener("click", ({ currentTarget }) => {
-  currentTarget.textContent = app.classList.toggle("fill") ? "Show whole" : "Fill frames";
+const fit = document.getElementById("fit");
+function setFill(value) {
+  app.classList.toggle("fill", value);
+  fit.textContent = value ? "Show whole videos" : "Fill frames";
+  localStorage.fill = value;
+}
+setFill(localStorage.fill === "true");
+fit.addEventListener("click", () => setFill(!app.classList.contains("fill")));
+
+// Menus close on a choice or a click elsewhere, but stay open while volume or speed is changed.
+app.addEventListener("click", (event) => {
+  const { target } = event;
+  for (const menu of app.querySelectorAll("details[open]")) {
+    if (menu.contains(target) && !target.closest(".menu button")) continue;
+    menu.open = false;
+    if (target.matches("video")) event.stopPropagation(); // don't pause it as well
+  }
+}, { capture: true });
+chrome.tabs.onUpdated.addListener((id, { title }) => {
+  if (title && tiles.has(id)) tiles.get(id).tile.querySelector(".title").textContent = title;
 });
 
 // Shortcuts act on the video under the mouse, else on the one with sound. 1-8 pick the sound.
 function onKey(event) {
   if (event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.target.closest("input, select") || (event.key === " " && event.target.closest("button"))) return;
+  if (event.target.closest("input, select") || (event.key === " " && event.target.closest("button, summary"))) return;
   const all = inOrder().filter(({ video }) => video.isConnected);
   const current = all.find(({ tile }) => tile.matches(":hover")) ?? all.find(({ video }) => !video.muted) ?? all[0];
   if (!current) return;
@@ -376,7 +435,7 @@ async function show(tabIds, soundTab) {
   for (const [id, { remove }] of tiles) if (!tabIds.includes(id)) remove();
   const tabs = (await chrome.tabs.query({})).filter((tab) => tabIds.includes(tab.id) && !tiles.has(tab.id));
   for (const found of await Promise.all(tabs.map(findVideo))) {
-    if (found && !tiles.has(found.tab.id)) addTile(found, found.tab.id === soundTab);
+    if (found && !found.waiting && !tiles.has(found.tab.id)) addTile(found, found.tab.id === soundTab);
   }
   layout();
 }

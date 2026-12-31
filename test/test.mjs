@@ -22,7 +22,9 @@ const server = http.createServer(({ url }, res) => {
   // /blocked plays from another origin without CORS, which can't be captured.
   const src = url === "/blocked" ? `http://localhost:${server.address().port}/clip.webm` : "/clip.webm";
   res.setHeader("content-type", "text/html");
-  res.end(`<title>${url}</title><video src="${src}" loop autoplay muted style="width:640px;height:360px"></video>`);
+  // /waiting has a video that hasn't loaded, like a YouTube tab nobody has opened yet.
+  const start = url === "/waiting" ? 'preload="none"' : "autoplay";
+  res.end(`<title>${url}</title><video src="${src}" loop ${start} muted style="width:640px;height:360px"></video>`);
 }).listen(0);
 await once(server, "listening");
 
@@ -82,7 +84,7 @@ async function withBrowser(flags, run) {
       return open(`chrome-extension://${id}/grid.html?tabs=${tabs}&active=${tabs[0]}`);
     };
     const muted = ({ tab }) => evaluate(`chrome.tabs.get(${tab}).then((t) => t.mutedInfo.muted)`);
-    await run({ id, temp, open, load, openVideo, openGrid, muted });
+    await run({ id, evaluate, temp, open, load, openVideo, openGrid, muted });
   } finally {
     await send("Browser.close");
     await exited;
@@ -96,8 +98,8 @@ async function until(check, what, timeout = 12_000) {
 }
 const tiles = (grid) => grid(`[...document.querySelectorAll(".tile")].map((tile) => {
   const video = tile.querySelector("video");
-  return { title: tile.title, left: tile.style.left, top: tile.style.top, width: tile.style.width,
-    shows: video?.videoWidth > 0, sound: video?.muted === false, text: tile.lastChild.textContent };
+  return { title: tile.querySelector(".title").textContent, left: tile.style.left, top: tile.style.top, width: tile.style.width,
+    shows: video?.videoWidth > 0, sound: video?.muted === false, text: tile.querySelector(".message").textContent };
 })`);
 const allShow = (grid, count) => until(async () => {
   const all = await tiles(grid);
@@ -137,6 +139,33 @@ const tests = {
     assert.equal((await tiles(grid)).length, 2);
   },
 
+  async "a video that hasn't loaded is offered for opening, not for playing"({ id, open, evaluate }) {
+    const page = await open(`http://127.0.0.1:${server.address().port}/waiting`);
+    await until(() => page("document.readyState === 'complete' && document.querySelector('video') !== null"), "the page loads");
+    const picker = await open(`chrome-extension://${id}/picker.html`);
+    await until(() => picker("document.querySelector('#list button')?.textContent.startsWith('/waiting')"), "the tab is listed");
+    assert.equal(await picker("document.querySelectorAll('label:not([hidden])').length"), 0);
+    await picker("document.querySelector('#list button').click()");
+    await until(() => evaluate("chrome.tabs.query({ active: true }).then((tabs) => tabs.some((t) => t.url?.endsWith('/waiting')))"),
+      "the tab opens");
+  },
+
+  async "a reloaded tab reconnects in place, a closed one leaves"({ evaluate, openVideo, openGrid }) {
+    const videos = [await openVideo("/1"), await openVideo("/2")];
+    const grid = await openGrid(videos);
+    await allShow(grid, 2);
+    await evaluate(`chrome.tabs.reload(${videos[0].tab})`);
+    await until(async () => (await tiles(grid))[0].text.includes("reconnecting"), "the message shows");
+    const position = "[...document.querySelectorAll('.tile')].find((t) => t.textContent.includes('/1')).style.left";
+    await until(async () => (await tiles(grid)).every(({ shows, text }) => shows && !text), "both videos show again");
+    assert.equal(await grid(position), "0%");
+    assert.deepEqual((await tiles(grid)).filter(({ sound }) => sound).map(({ title }) => title), ["/1"]);
+
+    await evaluate(`chrome.tabs.remove(${videos[0].tab})`);
+    await until(async () => (await tiles(grid)).length === 1, "the closed tab's video leaves");
+    assert.equal((await tiles(grid))[0].sound, true);
+  },
+
   async "a replaced player is followed"({ openVideo, openGrid }) {
     const video = await openVideo("/1");
     const grid = await openGrid([video]);
@@ -166,7 +195,7 @@ const tests = {
     }, "the second video has sound");
     for (const text of ["Play all", "Pause all"]) {
       await grid("document.getElementById('play-all').click()");
-      await until(() => grid(`document.getElementById("play-all").textContent === "${text}"`), text);
+      await until(() => grid(`document.getElementById("play-all").title === "${text}"`), text);
     }
   },
 

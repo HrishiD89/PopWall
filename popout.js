@@ -1,8 +1,9 @@
 // Runs in every frame of every tab. Returns the area of the frame's largest video (0 if
-// none), then streams that video to grid.js when it connects.
+// none, -1 if there is one that hasn't loaded yet), then streams that video to grid.js when it connects.
 (() => {
-  const largestVideo = () => [...document.querySelectorAll("video")]
-    .filter((v) => v.readyState > 0 && v.clientWidth > 100 && v.clientHeight > 60)
+  const videos = () => [...document.querySelectorAll("video")]
+    .filter((v) => v.clientWidth > 100 && v.clientHeight > 60);
+  const largestVideo = () => videos().filter((v) => v.readyState > 0)
     .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
 
   if (!globalThis.rawVideoReady) {
@@ -11,7 +12,8 @@
   }
 
   const video = largestVideo();
-  return video ? video.clientWidth * video.clientHeight : 0;
+  if (video) return video.clientWidth * video.clientHeight;
+  return videos().some((v) => v.currentSrc || v.src) ? -1 : 0;
 
   async function send(port) {
     let video = largestVideo();
