@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Raw Video Popout",
+  "version": "2.9.0",
+  "description": "Shows the videos of the tabs you choose together in one popup grid.",
+  "minimum_chrome_version": "116",
+  "permissions": ["scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Choose videos to pop out (Alt+Shift+V)",
+    "default_popup": "picker.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose videos</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 320px; margin: 0; padding: 12px; box-sizing: border-box; font: 14px system-ui, sans-serif; }
+  h1 { margin: 0 0 8px; font-size: 15px; }
+  #bulk { display: flex; gap: 6px; margin-bottom: 6px; }
+  #bulk button { padding: 4px 10px; border: 1px solid #8886; border-radius: 6px; background: none; color: inherit;
+                 font: inherit; font-size: 13px; cursor: pointer; }
+  #bulk button:disabled { opacity: .45; cursor: default; }
+  #list { max-height: 380px; overflow-y: auto; }
+  label { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-radius: 6px; cursor: pointer; }
+  label[hidden] { display: none; }
+  label:has(:disabled) { opacity: .45; cursor: default; }
+  label:hover { background: #8883; }
+  label img { width: 16px; height: 16px; }
+  label img:not([src]) { visibility: hidden; }
+  label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #play { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 6px;
+          background: #1a66d6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  #play:disabled { opacity: .45; cursor: default; }
+</style>
+</head>
+<body>
+<form>
+  <h1>Choose up to 8 videos</h1>
+  <div id="bulk">
+    <button type="button" id="all">Select all</button>
+    <button type="button" id="none">Clear all</button>
+  </div>
+  <div id="list"></div>
+  <div id="status" role="status">Looking for videos…</div>
+  <button id="play" disabled>Play</button>
+</form>
+<script type="module" src="picker.js"></script>
+</body>
+</html>

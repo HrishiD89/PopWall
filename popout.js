@@ -1,0 +1,109 @@
+// Runs in every frame of every tab. Returns the area of the frame's largest video (0 if
+// none), then streams that video to grid.js when it connects.
+(() => {
+  const largestVideo = () => [...document.querySelectorAll("video")]
+    .filter((v) => v.readyState > 0 && v.clientWidth > 100 && v.clientHeight > 60)
+    .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+
+  if (!globalThis.rawVideoReady) {
+    globalThis.rawVideoReady = true;
+    chrome.runtime.onConnect.addListener(send);
+  }
+
+  const video = largestVideo();
+  return video ? video.clientWidth * video.clientHeight : 0;
+
+  async function send(port) {
+    const video = largestVideo();
+    let stream;
+    try {
+      stream = video.captureStream();
+    } catch {
+      port.postMessage({ blocked: true }); // DRM, or cross-origin media without CORS
+      return;
+    }
+
+    // A page can't hand its stream to another site's page, so it goes over a local WebRTC link.
+    const pc = new RTCPeerConnection();
+    const senders = ["video", "audio"].map((kind) => [kind, pc.addTransceiver(kind, {
+      direction: "sendonly",
+      streams: [stream],
+      sendEncodings: [kind === "video" ? { maxBitrate: 8_000_000 } : { maxBitrate: 128_000 }],
+    }).sender]);
+    const sendTracks = () => {
+      for (const [kind, sender] of senders) {
+        const track = stream.getTracks().find((t) => t.kind === kind && t.readyState === "live");
+        sender.replaceTrack(track ?? null);
+      }
+    };
+    sendTracks();
+    // The old tracks end when the player loads another source (ads, next video).
+    const recapture = () => {
+      try {
+        stream = video.captureStream();
+        sendTracks();
+      } catch {
+        port.postMessage({ blocked: true });
+        stop();
+      }
+    };
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    video.addEventListener("loadeddata", recapture, { signal });
+    // They also end with the video, so replaying it needs new ones.
+    video.addEventListener("playing", () => {
+      if (senders.some(([, sender]) => sender.track?.readyState === "ended")) recapture();
+    }, { signal });
+
+    const sendState = (event) => {
+      if (!chrome.runtime?.id) { // the extension was reloaded or removed
+        stop();
+        if (event.type === "play") video.play(); // someone just started it again
+        return;
+      }
+      port.postMessage({
+        state: {
+          time: video.currentTime,
+          duration: Number.isFinite(video.duration) ? video.duration : 0, // 0: live stream
+          paused: video.paused,
+          rate: video.playbackRate,
+        },
+      });
+    };
+    for (const type of ["timeupdate", "seeked", "play", "pause", "ended", "durationchange", "ratechange"]) {
+      video.addEventListener(type, sendState, { signal });
+    }
+    sendState();
+
+    // The popup shows this video live, so it can't be paused here. Black it out instead,
+    // the way picture-in-picture does; the captured picture isn't affected.
+    video.style.setProperty("filter", "brightness(0)", "important");
+    const stop = () => {
+      listeners.abort();
+      pc.close();
+      video.pause(); // before the tab gets its sound back
+      video.style.removeProperty("filter");
+      if (chrome.runtime?.id) chrome.runtime.sendMessage({ muted: false });
+    };
+    port.onDisconnect.addListener(stop);
+    // A page kept for the Back button loses its port without being told.
+    window.addEventListener("pagehide", stop, { signal });
+    port.onMessage.addListener(({ answer, candidate, seek, skip, toggle, playing, rate }) => {
+      if (seek !== undefined) video.currentTime = seek;
+      else if (skip) video.currentTime += skip;
+      else if (rate) video.playbackRate = rate;
+      else if (toggle ? video.paused : playing) video.play().catch(() => {});
+      else if (toggle || playing === false) video.pause();
+      else if (answer) pc.setRemoteDescription(answer);
+      else pc.addIceCandidate(candidate).catch(() => {}); // closed meanwhile
+    });
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) port.postMessage({ candidate: candidate.toJSON() });
+    };
+
+    chrome.runtime.sendMessage({ muted: true });
+    if (video.paused) video.play().catch(() => {}); // a paused video would show as black
+    await pc.setLocalDescription();
+    if (!signal.aborted) port.postMessage({ offer: pc.localDescription.toJSON() });
+  }
+})();

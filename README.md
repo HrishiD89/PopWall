@@ -1,0 +1,105 @@
+# Raw Video Popout
+
+A Chrome and Edge extension that takes the videos playing in your tabs and shows them together in one popup window. Pick up to 8 videos, arrange them how you like, and control each one from the popup.
+
+## Features
+
+- **Choose your videos.** The extension lists every tab that has a video. Nothing pops out until you tick it and press Play.
+- **Automatic layout.** The grid fills the popup for any number of videos from 1 to 8, and adjusts when you add or remove one.
+- **Resize and rearrange.** Drag a corner to resize a frame in proportion, drag a border to change one side, or drag a video onto another to swap them. The picture is never stretched.
+- **Full playback controls.** Seek bar, back and forward 10 seconds, play/pause, speed, volume and fullscreen for each video.
+- **Sound follows the mouse.** Hover over a video to hear it; the others go silent.
+- **Keep on top.** Float the whole grid above your other apps, like picture-in-picture.
+
+## Install
+
+The extension isn't in the Chrome Web Store, so load it from this folder:
+
+1. Download or clone this repository.
+2. Open `chrome://extensions` (or `edge://extensions` in Edge).
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and choose the folder that contains `manifest.json`.
+5. Refresh any video tabs that were already open.
+
+It needs Chrome or Edge 116 or newer. There is nothing to build and there are no dependencies.
+
+After changing or updating the files, click the reload icon on the extension's card and refresh your video tabs.
+
+## Use
+
+1. Open your videos in separate tabs and start them.
+2. Click the extension icon, or press `Alt+Shift+V`.
+3. Tick the videos you want, or click **Select all**, then press **Play**.
+
+While a video is in the popup, its tab is muted and its picture is blacked out. Keep the tab open, because the popup shows it live. When you remove a video or close the popup, the video pauses in its tab.
+
+### Buttons at the top right of the popup
+
+| Button | What it does |
+|---|---|
+| Add / remove | Opens the list to change which videos are shown |
+| Remove all | Takes every video out of the popup |
+| Pause all / Play all | Pauses or plays every video |
+| Mute all / Sound on | Silences everything, including sound on hover, until you turn it back on |
+| Fill frames / Show whole | Crops the videos to remove black bars, or shows them whole |
+| Reset layout | Makes the frames even and restores the original order |
+| Keep on top | Moves the grid into a window that floats above other apps |
+
+### Mouse
+
+| Action | Result |
+|---|---|
+| Hover over a video | Hear it and show its controls |
+| Click a video | Play or pause |
+| Double-click a video | Fullscreen (in the "Keep on top" window, it fills that window) |
+| Drag a video onto another | Swap their places |
+| Drag a frame's corner | Resize in proportion |
+| Drag a border between frames | Change only the width or height |
+| Double-click a border or corner | Make all frames even again |
+
+### Keyboard
+
+Shortcuts act on the video under the mouse, or on the one with sound if the mouse isn't over a video.
+
+| Key | Action |
+|---|---|
+| `Space` or `K` | Play or pause |
+| `←` / `→` | Back or forward 10 seconds |
+| `M` | Sound on or off |
+| `F` | Fullscreen |
+| `1` to `8` | Listen to that video |
+
+You can change `Alt+Shift+V` at `chrome://extensions/shortcuts`.
+
+## How it works
+
+1. **Finding videos.** `picker.js` runs `popout.js` in every frame of every tab. Each frame reports the size of its largest loaded video, and the tab's largest one is offered in the list. This also finds players embedded from other sites.
+2. **Capturing.** When a video is chosen, `popout.js` captures it in its own page with `captureStream()`.
+3. **Sending it to the popup.** A page can't hand its video stream to a page from another site, so the stream goes over a direct WebRTC connection between the tab and the popup. The two sides find each other through extension messages. No server is involved.
+4. **Controlling it.** The popup's controls send commands back to the tab, where they act on the real video. That's why the seek bar covers the full length, even though the popup only receives a live stream.
+5. **Cleaning up.** When the connection closes, the tab pauses its video and gets its picture and sound back.
+
+| File | Purpose |
+|---|---|
+| `manifest.json` | Extension settings, permissions and shortcut |
+| `background.js` | Opens the popup, and mutes and unmutes tabs |
+| `picker.html`, `picker.js` | The list for choosing videos |
+| `find-video.js` | Finds the largest video in a tab |
+| `popout.js` | Runs in the tabs: captures the video and carries out commands |
+| `grid.html`, `grid.js` | The popup: layout, controls, sound and shortcuts |
+
+## Permissions and privacy
+
+- **Access to all websites** is needed to find and capture videos in tabs you aren't currently looking at.
+- **Scripting** is needed to run `popout.js` in those tabs.
+
+The extension has no server, collects no data and stores nothing.
+
+## Limitations
+
+- **Protected videos** (Netflix, Prime Video and similar) can't be captured. Some other sites block capturing too. Their frame shows "this site blocks capturing its video".
+- **Tabs that haven't loaded** aren't listed. Open the tab, start the video, then open the list again.
+- **Picture quality** can be lower than in the tab, because the video is re-encoded on its way to the popup.
+- **Many videos at once** is heavy work for a computer. If playback stutters, lower the quality in the tabs or show fewer videos.
+- **Live streams** can't be moved with the seek bar.
+- **Sound may need a click.** Browsers sometimes block sound until you click in the popup once.
