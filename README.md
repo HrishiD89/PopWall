@@ -1,4 +1,4 @@
-# Raw Video Popout
+# PopWall
 
 A Chrome and Edge extension that takes the videos playing in your tabs and shows them together in one popup window. Pick up to 8 videos, arrange them how you like, and control each one from the popup.
 
@@ -11,6 +11,7 @@ A Chrome and Edge extension that takes the videos playing in your tabs and shows
 - **Resize and rearrange.** Drag a corner to resize a frame in proportion, drag a border to change one side, or drag a video onto another to swap them. The picture is never stretched.
 - **Full playback controls.** Seek bar, back and forward 10 seconds, play/pause, speed, volume and fullscreen for each video.
 - **Sound follows the mouse.** Hover over a video to hear it; the others go silent.
+- **Download.** Save a video when its site serves it as a plain file.
 - **Reconnects by itself.** If you reload a video's tab, the video comes back in the same place.
 - **Keep on top.** Float the whole grid above your other apps, like picture-in-picture.
 
@@ -54,7 +55,7 @@ Drag a frame's corner to make one video bigger. The others adjust to fit:
 
 ### Buttons on each video
 
-Point at a video to see its seek bar, play, −10 and +10 seconds, sound and fullscreen buttons. Its **⋯** menu has the volume, the speed and a shortcut to its tab. The **✕** at the top left takes it out of the popup.
+Point at a video to see its seek bar, play, −10 and +10 seconds, sound and fullscreen buttons. Its **⋯** menu has the volume, the speed, a shortcut to its tab and, where possible, a download button. The **✕** at the top left takes it out of the popup.
 
 ### Mouse
 
@@ -113,6 +114,7 @@ It opens sample videos in a hidden, temporary Chrome and checks removing, layout
 
 - **Access to all websites** is needed to find and capture videos in tabs you aren't currently looking at.
 - **Scripting** is needed to run `popout.js` in those tabs.
+- **Downloads** is needed to save a video when you click "Download video".
 
 The extension has no server and collects no data. It stores two settings on your computer: whether you've used it before, and whether "Fill frames" is on.
 
@@ -123,6 +125,7 @@ The extension has no server and collects no data. It stores two settings on your
 - **Videos that haven't loaded** can't be played yet. YouTube, for example, waits until you open the tab. The list shows these tabs as "Not loaded yet", and a click opens them.
 - **Picture quality** can be lower than in the tab, because the video is re-encoded on its way to the popup.
 - **Many videos at once** is heavy work for a computer. If playback stutters, lower the quality in the tabs or show fewer videos.
+- **Downloading** works only when a site serves the video as one plain file. Many big sites send it in pieces or protect it, so the menu says "Can't be downloaded". YouTube is left out because its terms don't allow downloading. Only download videos you have the right to keep.
 - **Live streams** can't be moved with the seek bar.
 - **Sound may need a click.** Browsers sometimes block sound until you click in the popup once.
 

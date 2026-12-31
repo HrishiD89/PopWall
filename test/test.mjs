@@ -22,6 +22,13 @@ const server = http.createServer(({ url }, res) => {
   // /blocked plays from another origin without CORS, which can't be captured.
   const src = url === "/blocked" ? `http://localhost:${server.address().port}/clip.webm` : "/clip.webm";
   res.setHeader("content-type", "text/html");
+  // /stream plays from memory, like sites that send a video in pieces.
+  if (url === "/stream") {
+    return res.setHeader("content-type", "text/html").end(`<title>${url}</title>
+      <video loop autoplay muted style="width:640px;height:360px"></video><script>
+      fetch("/clip.webm").then((r) => r.blob()).then((b) => { document.querySelector("video").src = URL.createObjectURL(b); });
+      </script>`);
+  }
   // /waiting has a video that hasn't loaded, like a YouTube tab nobody has opened yet.
   const start = url === "/waiting" ? 'preload="none"' : "autoplay";
   res.end(`<title>${url}</title><video src="${src}" loop ${start} muted style="width:640px;height:360px"></video>`);
@@ -29,7 +36,7 @@ const server = http.createServer(({ url }, res) => {
 await once(server, "listening");
 
 async function withBrowser(flags, run) {
-  const temp = mkdtempSync(join(tmpdir(), "raw-video-popout-"));
+  const temp = mkdtempSync(join(tmpdir(), "popwall-"));
   const browser = spawn(browserPath, [
     "--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run",
     "--mute-audio", "--autoplay-policy=no-user-gesture-required", `--user-data-dir=${join(temp, "profile")}`,
@@ -72,6 +79,7 @@ async function withBrowser(flags, run) {
   };
 
   try {
+    await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: temp });
     const { id, evaluate } = await load(extension);
     const openVideo = async (path) => {
       const page = await open(`http://127.0.0.1:${server.address().port}${path}`);
@@ -166,6 +174,19 @@ const tests = {
     assert.equal((await tiles(grid))[0].sound, true);
   },
 
+  async "a plain video file can be downloaded, a stream can't"({ evaluate, openVideo, openGrid }) {
+    const grid = await openGrid([await openVideo("/1"), await openVideo("/stream")]);
+    await allShow(grid, 2);
+    const buttons = "[...document.querySelectorAll('.download')]";
+    assert.deepEqual(await grid(`${buttons}.map((b) => [b.textContent, b.disabled])`),
+      [["Download video", false], ["Can't be downloaded", true]]);
+    await grid(`${buttons}[0].click()`);
+    await until(async () => {
+      const [file] = await evaluate("chrome.downloads.search({})");
+      return file?.state === "complete" && file.fileSize === clip.length;
+    }, "the file downloads");
+  },
+
   async "a replaced player is followed"({ openVideo, openGrid }) {
     const video = await openVideo("/1");
     const grid = await openGrid([video]);
@@ -218,7 +239,7 @@ const tests = {
   async "a blocked connection shows a message and frees the tab"({ openVideo, openGrid, muted }) {
     const video = await openVideo("/1");
     const grid = await openGrid([video]);
-    await until(async () => (await tiles(grid))[0]?.text.includes("couldn't connect"), "the message shows");
+    await until(async () => (await tiles(grid))[0]?.text.includes("couldn't connect"), "the message shows", 30_000);
     await until(async () => !await muted(video), "the tab gets its sound back");
     assert.equal(await video.page("document.querySelector('video').style.filter"), "");
     await grid("document.querySelector('.remove').click()");

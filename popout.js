@@ -6,14 +6,23 @@
   const largestVideo = () => videos().filter((v) => v.readyState > 0)
     .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
 
-  if (!globalThis.rawVideoReady) {
-    globalThis.rawVideoReady = true;
+  if (!globalThis.popWallReady) {
+    globalThis.popWallReady = true;
     chrome.runtime.onConnect.addListener(send);
   }
 
   const video = largestVideo();
   if (video) return video.clientWidth * video.clientHeight;
   return videos().some((v) => v.currentSrc || v.src) ? -1 : 0;
+
+  // The address of a video that the site serves as one plain file, else undefined. Streams
+  // and protected videos have none, and YouTube's terms don't allow downloading.
+  function fileOf(video) {
+    if (!/^https?:/.test(video.currentSrc) || video.mediaKeys) return undefined;
+    const { hostname, pathname } = new URL(video.currentSrc);
+    const excluded = /(^|\.)(youtube|googlevideo)\.com$/.test(hostname) || /\.(m3u8|mpd)$/i.test(pathname);
+    return excluded ? undefined : video.currentSrc;
+  }
 
   async function send(port) {
     let video = largestVideo();
@@ -64,6 +73,7 @@
           duration: Number.isFinite(video.duration) ? video.duration : 0, // 0: live stream
           paused: video.paused,
           rate: video.playbackRate,
+          file: fileOf(video),
         },
       });
     };

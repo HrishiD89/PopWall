@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Raw Video Popout</title>
+<title>PopWall</title>
 <style>
   body { margin: 0; background: #000; color: #ccc; font: 14px system-ui, sans-serif; overflow: hidden; }
   #grid { position: relative; display: grid; width: 100vw; height: 100vh; }
@@ -50,6 +50,7 @@
   .controls .menu { bottom: 38px; max-height: calc(100cqh - 46px); overflow-y: auto; color-scheme: dark; scrollbar-width: thin; }
   #toolbar .menu { top: 38px; }
   .menu button { justify-content: start; width: 100%; padding: 0 10px; }
+  .menu button:disabled { opacity: .5; background: none; cursor: default; }
   .menu label { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 10px; }
   .volume { width: 90px; }
   .menu select { height: 24px; border: 0; border-radius: 6px; background: #fff2; color: #fff; font: inherit; }
@@ -134,6 +135,7 @@
           </select>
         </label>
         <button class="go">Go to its tab</button>
+        <button class="download" disabled></button>
       </div>
     </details>
     <button class="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg aria-hidden="true"><use href="#icon-full"/></svg></button>

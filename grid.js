@@ -139,7 +139,9 @@ function addControls(tile, video, port) {
   const part = (name) => tile.querySelector(`.${name}`);
   const [seek, play, time, mute, volume, speed] =
     ["seek", "play", "time", "mute", "volume", "speed"].map(part);
+  const download = part("download");
   let duration = 0;
+  let file;
   let dragging = false;
   const showTime = (t) => {
     time.textContent = duration ? `${formatTime(t)} / ${formatTime(duration)}` : "Live";
@@ -150,6 +152,7 @@ function addControls(tile, video, port) {
   for (const target of [play, video]) {
     target.addEventListener("click", () => port.postMessage({ toggle: true }));
   }
+  download.addEventListener("click", () => chrome.downloads.download({ url: file }));
   speed.addEventListener("change", () => {
     port.postMessage({ rate: Number(speed.value) });
     speed.blur();
@@ -192,6 +195,10 @@ function addControls(tile, video, port) {
 
   return (state) => {
     duration = state.duration;
+    file = state.file;
+    download.disabled = !file;
+    download.textContent = file ? "Download video" : "Can't be downloaded";
+    download.title = file ? "" : "This site streams the video or protects it, so there is no file to download.";
     tile.dataset.paused = state.paused;
     updatePlayAll();
     speed.value = state.rate; // blank if the site uses a speed that isn't listed
