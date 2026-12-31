@@ -48,11 +48,11 @@ document.querySelector("form").addEventListener("submit", async (event) => {
 // Rows appear as each tab answers, so one stuck tab doesn't hold up the others.
 await Promise.all(tabs.map(async (tab) => {
   const row = document.createElement("label");
-  row.hidden = true;
   const box = document.createElement("input");
   box.type = "checkbox";
   box.value = tab.id;
   box.checked = Boolean(shown?.includes(tab.id));
+  row.hidden = !box.checked; // videos already in the popup must count before their tab answers
   const icon = document.createElement("img");
   icon.alt = "";
   if (tab.favIconUrl) icon.src = tab.favIconUrl;
@@ -61,7 +61,7 @@ await Promise.all(tabs.map(async (tab) => {
   row.append(box, icon, title);
   list.append(row);
 
-  if (!await findVideo(tab)) return;
+  if (row.hidden && !await findVideo(tab)) return;
   row.hidden = false;
   status.hidden = true;
   updateButton();

@@ -4,6 +4,9 @@ chrome.runtime.onMessage.addListener(({ show, activeTab, muted }, sender, sendRe
     sendResponse();
   } else if (muted !== undefined) {
     // popout.js mutes its tab while the grid shows it, so the sound doesn't double up.
+    // A tab muted by the user or another extension stays muted.
+    const { mutedInfo } = sender.tab;
+    if (mutedInfo.muted && mutedInfo.extensionId !== chrome.runtime.id) return;
     chrome.tabs.update(sender.tab.id, { muted }).catch(() => {}); // tab already closed
   }
 });

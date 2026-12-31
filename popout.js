@@ -14,7 +14,7 @@
   return video ? video.clientWidth * video.clientHeight : 0;
 
   async function send(port) {
-    const video = largestVideo();
+    let video = largestVideo();
     let stream;
     try {
       stream = video.captureStream();
@@ -49,11 +49,6 @@
     };
     const listeners = new AbortController();
     const { signal } = listeners;
-    video.addEventListener("loadeddata", recapture, { signal });
-    // They also end with the video, so replaying it needs new ones.
-    video.addEventListener("playing", () => {
-      if (senders.some(([, sender]) => sender.track?.readyState === "ended")) recapture();
-    }, { signal });
 
     const sendState = (event) => {
       if (!chrome.runtime?.id) { // the extension was reloaded or removed
@@ -70,15 +65,31 @@
         },
       });
     };
-    for (const type of ["timeupdate", "seeked", "play", "pause", "ended", "durationchange", "ratechange"]) {
-      video.addEventListener(type, sendState, { signal });
-    }
-    sendState();
-
-    // The popup shows this video live, so it can't be paused here. Black it out instead,
-    // the way picture-in-picture does; the captured picture isn't affected.
-    video.style.setProperty("filter", "brightness(0)", "important");
+    const follow = () => {
+      video.addEventListener("loadeddata", recapture, { signal });
+      // The tracks also end with the video, so replaying it needs new ones.
+      video.addEventListener("playing", () => {
+        if (senders.some(([, sender]) => sender.track?.readyState === "ended")) recapture();
+      }, { signal });
+      for (const type of ["timeupdate", "seeked", "play", "pause", "ended", "durationchange", "ratechange"]) {
+        video.addEventListener(type, sendState, { signal });
+      }
+      sendState();
+      // The popup shows this video live, so it can't be paused here. Black it out instead,
+      // the way picture-in-picture does; the captured picture isn't affected.
+      video.style.setProperty("filter", "brightness(0)", "important");
+      if (video.paused) video.play().catch(() => {}); // a paused video would show as black
+    };
+    // Some sites replace the whole player for the next video.
+    const watch = setInterval(() => {
+      const next = !video.isConnected && largestVideo();
+      if (!next) return;
+      video = next;
+      follow();
+      recapture();
+    }, 1000);
     const stop = () => {
+      clearInterval(watch);
       listeners.abort();
       pc.close();
       video.pause(); // before the tab gets its sound back
@@ -102,7 +113,7 @@
     };
 
     chrome.runtime.sendMessage({ muted: true });
-    if (video.paused) video.play().catch(() => {}); // a paused video would show as black
+    follow();
     await pc.setLocalDescription();
     if (!signal.aborted) port.postMessage({ offer: pc.localDescription.toJSON() });
   }

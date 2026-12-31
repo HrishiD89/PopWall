@@ -88,6 +88,16 @@ You can change `Alt+Shift+V` at `chrome://extensions/shortcuts`.
 | `popout.js` | Runs in the tabs: captures the video and carries out commands |
 | `grid.html`, `grid.js` | The popup: layout, controls, sound and shortcuts |
 
+## Test
+
+With Node 22 or newer and Chrome installed, run:
+
+```
+node test/test.mjs
+```
+
+It opens sample videos in a hidden, temporary Chrome and checks removing, layout, sound, muting and error messages. To test another browser, add its path: `node test/test.mjs "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"`.
+
 ## Permissions and privacy
 
 - **Access to all websites** is needed to find and capture videos in tabs you aren't currently looking at.
@@ -98,6 +108,7 @@ The extension has no server, collects no data and stores nothing.
 ## Limitations
 
 - **Protected videos** (Netflix, Prime Video and similar) can't be captured. Some other sites block capturing too. Their frame shows "this site blocks capturing its video".
+- **Blocked connections.** Some VPNs, privacy extensions and work computers block WebRTC, even inside one computer. The frame then says it couldn't connect.
 - **Tabs that haven't loaded** aren't listed. Open the tab, start the video, then open the list again.
 - **Picture quality** can be lower than in the tab, because the video is re-encoded on its way to the popup.
 - **Many videos at once** is heavy work for a computer. If playback stutters, lower the quality in the tabs or show fewer videos.

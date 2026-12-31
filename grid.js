@@ -10,6 +10,7 @@ const tiles = new Map(); // tab id -> { tile, video, port, remove }
 // Sizes as fractions of the popup, one entry per row: { height, widths }.
 let rows = [];
 const MIN_SIZE = 0.15;
+const CONNECT_TIMEOUT = 8000;
 
 // Videos per row: 2, 2+1, 2+2, 3+2, 3+3, 3+2+2, 3+3+2. Every row fills the full width.
 function evenRows(count) {
@@ -104,10 +105,19 @@ function giveSound(video) {
 
 // Explicit play(): the autoplay attribute pauses muted videos when the window is covered.
 function start(video) {
+  if (!video.srcObject) return; // it starts when its stream arrives
   video.play().catch(() => { // the browser refuses sound before a click
     video.muted = true;
     video.play().catch(() => {}); // removed meanwhile
   });
+}
+
+// Gives the sound to the first working video, unless another one has it.
+function passSound() {
+  const working = inOrder().map(({ video }) => video).filter((video) => video.isConnected);
+  if (allMuted || !working.length || working.some((video) => !video.muted)) return;
+  giveSound(working[0]);
+  start(working[0]);
 }
 
 function formatTime(seconds) {
@@ -224,14 +234,26 @@ function addTile({ tab, frameId }, withSound) {
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) port.postMessage({ candidate: candidate.toJSON() });
   };
+  const showProblem = (text) => {
+    video.remove();
+    tile.querySelector(".controls").remove();
+    delete tile.dataset.paused;
+    tile.append(`${tab.title}: ${text}`);
+    updatePlayAll();
+    if (withSound || !video.muted) passSound();
+  };
   port.onMessage.addListener(async ({ offer, candidate, blocked, state }) => {
     if (state) {
       showState(state);
     } else if (blocked) {
-      video.remove();
-      tile.querySelector(".controls").remove();
-      tile.append(`${tab.title}: this site blocks capturing its video`);
+      showProblem("this site blocks capturing its video");
     } else if (offer) {
+      setTimeout(() => {
+        if (pc.connectionState === "connected" || !video.isConnected) return;
+        port.disconnect(); // popout.js gives the tab its picture and sound back
+        pc.close();
+        showProblem("couldn't connect to this video. A VPN, privacy extension or browser policy may be blocking WebRTC.");
+      }, CONNECT_TIMEOUT);
       try {
         await pc.setRemoteDescription(offer);
         await pc.setLocalDescription();
@@ -251,11 +273,7 @@ function addTile({ tab, frameId }, withSound) {
     tiles.delete(tab.id);
     layout();
     updatePlayAll();
-    const next = inOrder().find((other) => other.video.isConnected);
-    if (!video.muted && next) {
-      giveSound(next.video);
-      start(next.video);
-    }
+    if (!video.muted) passSound();
   };
   // The tab was closed or went to another page.
   port.onDisconnect.addListener(() => {
@@ -300,7 +318,7 @@ function updatePlayAll() {
 
 playAll.addEventListener("click", () => {
   const playing = !anyPlaying();
-  for (const { port } of tiles.values()) port.postMessage({ playing });
+  for (const { port, video } of tiles.values()) if (video.isConnected) port.postMessage({ playing });
 });
 
 // While everything is muted, hovering stays silent until the user asks for sound again.
