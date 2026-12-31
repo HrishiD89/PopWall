@@ -2,6 +2,8 @@
 
 A Chrome and Edge extension that takes the videos playing in your tabs and shows them together in one popup window. Pick up to 8 videos, arrange them how you like, and control each one from the popup.
 
+![Six YouTube tech videos playing in one popup, with the controls showing on the video under the mouse](images/popup.jpg)
+
 ## Features
 
 - **Choose your videos.** The extension lists every tab that has a video. Nothing pops out until you tick it and press Play.
@@ -31,7 +33,13 @@ After changing or updating the files, click the reload icon on the extension's c
 2. Click the extension icon, or press `Alt+Shift+V`.
 3. Tick the videos you want, or click **Select all**, then press **Play**.
 
+   <img src="images/list.png" width="320" alt="The list of video tabs, with four of six ticked and a Play 4 videos button">
+
 While a video is in the popup, its tab is muted and its picture is blacked out. Keep the tab open, because the popup shows it live. When you remove a video or close the popup, the video pauses in its tab.
+
+Drag a frame's corner to make one video bigger. The others adjust to fit:
+
+![Four videos, with the first one enlarged](images/resized.jpg)
 
 ### Buttons at the top right of the popup
 
@@ -114,3 +122,14 @@ The extension has no server, collects no data and stores nothing.
 - **Many videos at once** is heavy work for a computer. If playback stutters, lower the quality in the tabs or show fewer videos.
 - **Live streams** can't be moved with the seek bar.
 - **Sound may need a click.** Browsers sometimes block sound until you click in the popup once.
+
+## Picture credits
+
+The screenshots show these YouTube videos, which their creators share under Creative Commons licences (CC BY, except the MIT video, which is CC BY-NC-SA):
+
+- [How a Computer Works - from silicon to apps](https://www.youtube.com/watch?v=5f3NJnvnk7k) by Improbable Matter
+- [How a CPU Works](https://www.youtube.com/watch?v=cNN_tTXABUA) by In One Lesson
+- [How Computers Compute](https://www.youtube.com/watch?v=8cVsgFN3hSM) by MITK12Videos
+- [A Curiously Minty Cyberdeck](https://www.youtube.com/watch?v=j262kCYZxZI) by Exercising Ingenuity
+- [The Linux Kernel: What it is, and how it works!](https://www.youtube.com/watch?v=JDfo2Lc7iLU) by DenshiVideo
+- [5 Ways Pi Pico 2 Takes Your Projects to the Next Level](https://www.youtube.com/watch?v=3_URFz4GSsU) by Hardware.ai
